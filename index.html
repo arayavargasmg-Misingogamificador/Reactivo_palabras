@@ -1,0 +1,123 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Reactivo — Memoria</title>
+  <style>
+    body{font-family:system-ui,-apple-system,Segoe UI,Roboto,Arial,sans-serif;margin:0;background:#0b1220;color:#eaf0ff}
+    .wrap{max-width:900px;margin:0 auto;padding:24px}
+    .card{background:#121b2f;border:1px solid #223055;border-radius:16px;padding:22px;box-shadow:0 10px 30px rgba(0,0,0,.25)}
+    .big{font-size:44px;font-weight:900;letter-spacing:1px;text-align:center;line-height:1.35}
+    .muted{opacity:.85;text-align:center}
+    .pill{display:inline-block;background:#223055;border:1px solid #2a3b66;border-radius:999px;padding:6px 10px;font-size:13px}
+    .row{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
+  </style>
+</head>
+
+<body>
+  <div class="wrap">
+    <div class="card">
+      <div class="row">
+        <span class="pill" id="labelTask">Reactivo</span>
+        <span class="pill" id="timer">3s</span>
+      </div>
+
+      <div style="height:18px"></div>
+
+      <div class="big" id="stimuliView">Cargando…</div>
+      <p class="muted" id="msg">Memoriza. En unos segundos serás enviado(a) al formulario.</p>
+    </div>
+  </div>
+
+<script>
+  // ====== CONFIGURA AQUÍ ======
+  // Pega aquí el link "en vivo" del Google Form (la URL larga del formulario)
+  const FORM_URL = "PEGA_AQUI_TU_GOOGLE_FORM_URL";
+
+  // Duración visible (segundos)
+  const SHOW_SECONDS = 3;
+
+  // Cantidad de ítems
+  const N_ITEMS = 8;
+
+  // Pool de palabras (personaliza)
+  const WORD_POOL = [
+    "casa","nube","taza","llave","rio","mesa","faro","tren","pasto","lapiz",
+    "puente","mango","silla","reloj","papel","cielo","flor","carta","piano","vidrio"
+  ];
+
+  // ====== ANTI-REGRESO (no infalible, pero ayuda) ======
+  // 1) Intento de “romper” historial
+  history.pushState(null, "", location.href);
+  window.addEventListener("popstate", () => {
+    // si intentan volver, los manda al formulario
+    safeRedirectToForm();
+  });
+
+  // 2) Deshabilita cache “suave” en algunos casos
+  window.addEventListener("pageshow", (e) => {
+    if (e.persisted) safeRedirectToForm();
+  });
+
+  // ====== helpers ======
+  function qs(name){ return new URLSearchParams(location.search).get(name); }
+
+  function sample(arr, n){
+    const copy = [...arr], out = [];
+    for(let i=0;i<n;i++){
+      const idx = Math.floor(Math.random()*copy.length);
+      out.push(copy.splice(idx,1)[0]);
+    }
+    return out;
+  }
+
+  function makeStimuli(task){
+    if(task === "numbers"){
+      const nums = [];
+      for(let x=10;x<=99;x++) nums.push(String(x));
+      return sample(nums, N_ITEMS);
+    }
+    // words (default)
+    return sample(WORD_POOL, N_ITEMS);
+  }
+
+  function safeRedirectToForm(){
+    // location.replace evita que el reactivo quede en el historial (mejor que location.href)
+    if (FORM_URL && FORM_URL.startsWith("http")) {
+      location.replace(FORM_URL);
+    } else {
+      document.getElementById("stimuliView").textContent = "⚠️ Falta configurar FORM_URL";
+      document.getElementById("msg").textContent = "Edita el archivo y pega la URL de tu Google Form.";
+    }
+  }
+
+  // ====== MAIN ======
+  const task = (qs("task") || "words").toLowerCase();
+  document.getElementById("labelTask").textContent = (task === "numbers") ? "Reactivo: NÚMEROS" : "Reactivo: PALABRAS";
+
+  const stimuli = makeStimuli(task);
+  document.getElementById("stimuliView").textContent = stimuli.join("   ");
+
+  // countdown + ocultar + redirigir
+  let remaining = SHOW_SECONDS;
+  const timerEl = document.getElementById("timer");
+  timerEl.textContent = remaining + "s";
+
+  const tick = setInterval(() => {
+    remaining--;
+    timerEl.textContent = remaining + "s";
+    if (remaining <= 0) {
+      clearInterval(tick);
+
+      // Oculta el reactivo inmediatamente antes de redirigir
+      document.getElementById("stimuliView").textContent = "—";
+      document.getElementById("msg").textContent = "Redirigiendo al formulario…";
+
+      // Redirección (con replace para no poder volver a verlo con "Atrás")
+      setTimeout(safeRedirectToForm, 250);
+    }
+  }, 1000);
+</script>
+</body>
+</html>
